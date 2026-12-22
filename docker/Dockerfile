@@ -19,32 +19,26 @@ LABEL maintainer="cloverdefa <jackie@dast.tw>"
 LABEL version="${IMAGE_VERSION}"
 LABEL org.opencontainers.image.source="https://github.com/cloverdefa/hath-docker"
 
+# 固定 hath (1000:1000)，並預先建立資料目錄供匿名 volume 沿用擁有者
 RUN apk upgrade --no-cache \
     && addgroup -g 1000 hath \
-    && adduser -D -u 1000 -G hath hath
+    && adduser -D -u 1000 -G hath hath \
+    && mkdir -p /hath/cache /hath/data /hath/download /hath/log /hath/tmp \
+    && chown hath:hath /hath/cache /hath/data /hath/download /hath/log /hath/tmp
 
 WORKDIR /hath
 
-COPY --from=download-hath \
-    --chown=hath:hath \
-    --chmod=644 \
-    /tmp/HentaiAtHome.jar /hath/
-
-COPY --chown=hath:hath \
-    --chmod=755 \
-    start/run.sh /hath/
-
-COPY --chown=hath:hath \
-    --chmod=755 \
-    start/healthcheck.sh /hath/
+# 程式檔由 root 擁有，執行身分無法修改
+COPY --from=download-hath --chmod=644 /tmp/HentaiAtHome.jar /hath/
+COPY --chmod=755 start/run.sh start/healthcheck.sh /hath/
 
 VOLUME ["/hath/cache", "/hath/data", "/hath/download", "/hath/log", "/hath/tmp"]
 
-USER hath
+USER hath:hath
 
 STOPSIGNAL SIGTERM
 
 HEALTHCHECK --interval=90s --timeout=30s --start-period=60s --retries=3 \
     CMD /hath/healthcheck.sh
 
-CMD ["/hath/run.sh"]
+ENTRYPOINT ["/hath/run.sh"]
