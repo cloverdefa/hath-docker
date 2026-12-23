@@ -87,6 +87,16 @@ docker run -d \
 
 請保留 `/hath/data`，否則重建容器後需要重新初始化登入資料。`client_login` 會以權限 `600` 建立。
 
+### 從舊版升級
+
+若先前使用其他 UID/GID 執行，請先停止容器、變更目錄擁有者，並移除或修改自訂的 `user` / `--user` 設定：
+
+```sh
+docker compose down
+sudo chown -R 1000:1000 cache data download log tmp
+docker compose up -d
+```
+
 ## Health check
 
 Docker health check 每 90 秒檢查 H@H Java 程序及容器內是否有 TCP port 在監聽；啟動寬限時間為 60 秒，連續 3 次失敗後標記為 unhealthy。

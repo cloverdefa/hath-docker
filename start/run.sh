@@ -2,6 +2,12 @@
 # shellcheck shell=dash
 set -eu
 
+# 僅允許以 hath (1000:1000) 執行
+if [ "$(id -u):$(id -g)" != "1000:1000" ]; then
+  echo "錯誤：此容器僅支援以 hath (1000:1000) 執行，目前為 $(id -u):$(id -g)" >&2
+  exit 1
+fi
+
 # 檢查必要環境變數
 if [ -z "${HATH_CLIENT_ID:-}" ] || [ -z "${HATH_CLIENT_KEY:-}" ]; then
   echo "錯誤：請設置 HATH_CLIENT_ID 和 HATH_CLIENT_KEY 環境變數"
@@ -29,8 +35,8 @@ done
 for dir in cache data download log tmp; do
   if [ ! -w "/hath/$dir" ]; then
     echo "錯誤：/hath/$dir 沒有寫入權限"
-    echo "請確認 host 端掛載目錄的擁有者 UID/GID 與 .env 內設定的 ID 一致"
-    echo "可在 host 上執行：sudo chown -R <UID>:<GID> ./cache ./data ./download ./log ./tmp"
+    echo "請確認 host 端掛載目錄的擁有者為 1000:1000"
+    echo "可在 host 上執行：sudo chown -R 1000:1000 ./cache ./data ./download ./log ./tmp"
     exit 1
   fi
 done
