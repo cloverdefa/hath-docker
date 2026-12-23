@@ -2,9 +2,17 @@
 # shellcheck shell=dash
 set -eu
 
+# 禁止以 root 使用者或 root 群組執行
+uid="$(id -u)"
+gid="$(id -g)"
+if [ "$uid" -eq 0 ] || [ "$gid" -eq 0 ]; then
+  echo "錯誤：不允許以 root 執行，目前為 $uid:$gid" >&2
+  exit 1
+fi
+
 # 檢查必要環境變數
 if [ -z "${HATH_CLIENT_ID:-}" ] || [ -z "${HATH_CLIENT_KEY:-}" ]; then
-  echo "錯誤：請設置 HATH_CLIENT_ID 和 HATH_CLIENT_KEY 環境變數"
+  echo "錯誤：請設置 HATH_CLIENT_ID 和 HATH_CLIENT_KEY 環境變數" >&2
   exit 1
 fi
 
@@ -15,22 +23,17 @@ case "${UMASK:-}" in
     umask "$UMASK"
     ;;
   *)
-    echo "錯誤：UMASK 格式錯誤"
+    echo "錯誤：UMASK 格式錯誤" >&2
     exit 1
     ;;
 esac
 
-# 確保資料夾存在
+# 確保資料夾存在且可寫，避免 Java 啟動後才失敗
 for dir in cache data download log tmp; do
   mkdir -p "/hath/$dir"
-done
-
-# 檢查資料夾是否可寫，避免權限不符時才在 Java 啟動後才失敗
-for dir in cache data download log tmp; do
   if [ ! -w "/hath/$dir" ]; then
-    echo "錯誤：/hath/$dir 沒有寫入權限"
-    echo "請確認 host 端掛載目錄的擁有者 UID/GID 與 .env 內設定的 ID 一致"
-    echo "可在 host 上執行：sudo chown -R <UID>:<GID> ./cache ./data ./download ./log ./tmp"
+    echo "錯誤：/hath/$dir 沒有寫入權限（目前身分 $uid:$gid）" >&2
+    echo "可在 host 上執行：sudo chown -R $uid:$gid ./cache ./data ./download ./log ./tmp" >&2
     exit 1
   fi
 done
@@ -52,7 +55,10 @@ set --
 [ -n "${PROXY_TYPE:-}" ] && set -- "$@" "--image-proxy-type=$PROXY_TYPE"
 [ -n "${PROXY_PORT:-}" ] && set -- "$@" "--image-proxy-port=$PROXY_PORT"
 
-exec java -jar "/hath/HentaiAtHome.jar" \
+# JAVA_OPTS 以空白分隔；關閉萬用字元展開
+set -f
+# shellcheck disable=SC2086
+exec java ${JAVA_OPTS:-} -jar "/hath/HentaiAtHome.jar" \
   "$@" \
   --cache-dir="/hath/cache" \
   --data-dir="/hath/data" \
